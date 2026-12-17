@@ -262,7 +262,8 @@ jobs:
           )
           EXPECTED_COUNT=0
           for triplet in "${TRIPLETS[@]}"; do
-            DIR="dist/$triplet"
+            # With merge-multiple: true, all artifact contents are merged into dist/
+            DIR="dist"
             if [[ "$triplet" == windows-* ]]; then
               FILES=("sysprobe-$triplet-static.lib" "sysprobe-$triplet-shared.dll" "sysprobe-$triplet-shared.lib" "sysprobe-$triplet-dynamic.exe" "sysprobe-$triplet-static_app.exe" "sysprobe-$triplet-run.txt")
             else
@@ -308,7 +309,7 @@ jobs:
             "macos-arm64-64-clang"
           )
           for triplet in "${TRIPLETS[@]}"; do
-            cat "dist/$triplet/sysprobe-$triplet-run.txt" >> "$REPORT"
+            cat "dist/sysprobe-$triplet-run.txt" >> "$REPORT"
             echo "" >> "$REPORT"
           done
           echo "Merged report written to $REPORT"
@@ -342,7 +343,7 @@ jobs:
               fi
             fi
             for f in "${FILES[@]}"; do
-              cp "dist/$triplet/$f" "$STAGING/$triplet/"
+              cp "dist/$f" "$STAGING/$triplet/"
             done
           done
           cp "sysprobe-${TAG}-results.txt" "$STAGING/"
@@ -368,7 +369,7 @@ jobs:
             "macos-arm64-64-clang"
           )
           for triplet in "${TRIPLETS[@]}"; do
-            DIR="dist/$triplet"
+            DIR="dist"
             if [[ "$triplet" == windows-* ]]; then
               FILES=("sysprobe-$triplet-static.lib" "sysprobe-$triplet-shared.dll" "sysprobe-$triplet-shared.lib" "sysprobe-$triplet-dynamic.exe" "sysprobe-$triplet-static_app.exe")
             else

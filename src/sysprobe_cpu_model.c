@@ -44,6 +44,7 @@ static void sysprobe_trim(char *s) {
     #include <cpuid.h>
 #endif
 
+#if defined(SYSPROBE_ARCH_X64) || defined(SYSPROBE_ARCH_X86)
 static int sysprobe_cpuid_windows_brand(char *buf, size_t len) {
     unsigned int regs[4] = {0};
     char brand[48] = {0};
@@ -74,6 +75,7 @@ static int sysprobe_cpuid_windows_brand(char *buf, size_t len) {
     buf[len - 1] = '\0';
     return 0;
 }
+#endif
 
 static int sysprobe_registry_windows(char *buf, size_t len) {
     HKEY hKey;

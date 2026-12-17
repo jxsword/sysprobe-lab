@@ -157,27 +157,31 @@ jobs:
           fi
           mkdir -p "dist/${{ matrix.triplet }}"
           if [[ "${{ matrix.os }}" == "windows" ]]; then
-            cp "$TRIPLET_DIR"/sysprobe_static.lib "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static.lib"
-            cp "$TRIPLET_DIR"/sysprobe_shared.dll "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-shared.dll"
-            cp "$TRIPLET_DIR"/sysprobe_shared.lib "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-shared.lib"
-            cp "$TRIPLET_DIR"/sysprobe_dynamic.exe "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-dynamic.exe"
-            cp "$TRIPLET_DIR"/sysprobe_static_app.exe "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static_app.exe"
+            cp -v "$TRIPLET_DIR"/sysprobe_static.lib "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static.lib"
+            cp -v "$TRIPLET_DIR"/sysprobe_shared.dll "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-shared.dll"
+            cp -v "$TRIPLET_DIR"/sysprobe_shared.lib "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-shared.lib"
+            cp -v "$TRIPLET_DIR"/sysprobe_dynamic.exe "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-dynamic.exe"
+            cp -v "$TRIPLET_DIR"/sysprobe_static_app.exe "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static_app.exe"
           elif [[ "${{ matrix.os }}" == "linux" ]]; then
-            cp "$TRIPLET_DIR"/libsysprobe_static.a "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static.a"
-            cp "$TRIPLET_DIR"/libsysprobe_shared.so "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-shared.so"
-            cp "$TRIPLET_DIR"/sysprobe_dynamic "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-dynamic"
-            cp "$TRIPLET_DIR"/sysprobe_static_app "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static_app"
+            cp -v "$TRIPLET_DIR"/libsysprobe_static.a "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static.a"
+            cp -v "$TRIPLET_DIR"/libsysprobe_shared.so "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-shared.so"
+            cp -v "$TRIPLET_DIR"/sysprobe_dynamic "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-dynamic"
+            cp -v "$TRIPLET_DIR"/sysprobe_static_app "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static_app"
           elif [[ "${{ matrix.os }}" == "macos" ]]; then
-            cp "$TRIPLET_DIR"/libsysprobe_static.a "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static.a"
-            cp "$TRIPLET_DIR"/libsysprobe_shared.dylib "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-shared.dylib"
-            cp "$TRIPLET_DIR"/sysprobe_dynamic "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-dynamic"
-            cp "$TRIPLET_DIR"/sysprobe_static_app "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static_app"
+            cp -v "$TRIPLET_DIR"/libsysprobe_static.a "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static.a"
+            cp -v "$TRIPLET_DIR"/libsysprobe_shared.dylib "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-shared.dylib"
+            cp -v "$TRIPLET_DIR"/sysprobe_dynamic "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-dynamic"
+            cp -v "$TRIPLET_DIR"/sysprobe_static_app "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static_app"
           fi
+          echo "=== Collected files ==="
+          ls -la "dist/${{ matrix.triplet }}/"
 
       - name: Generate run report
         shell: bash
         run: |
           TRIPLET_DIR="dist/${{ matrix.triplet }}"
+          echo "=== Files in $TRIPLET_DIR ==="
+          ls -la "$TRIPLET_DIR/"
           RUN_FILE="$TRIPLET_DIR/sysprobe-${{ matrix.triplet }}-run.txt"
           {
             echo "=== sysprobe-${{ matrix.triplet }} ==="

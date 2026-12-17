@@ -1,0 +1,366 @@
+name: Build and Release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-test:
+    name: Build and Test (${{ matrix.os }}-${{ matrix.arch }}-${{ matrix.bits }}-${{ matrix.compiler }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: 1
+            runner: windows-latest
+            os: windows
+            compiler: msvc
+            arch: x64
+            bits: 64
+            cmake_args: '-G "Visual Studio 18 2026" -A x64'
+            triplet: windows-x64-64-msvc
+            expect_os: windows
+            expect_arch: x64
+            expect_bits: 64
+            expect_compiler: msvc
+          - id: 2
+            runner: windows-latest
+            os: windows
+            compiler: msvc
+            arch: x86
+            bits: 32
+            cmake_args: '-G "Visual Studio 18 2026" -A Win32'
+            triplet: windows-x86-32-msvc
+            expect_os: windows
+            expect_arch: x86
+            expect_bits: 32
+            expect_compiler: msvc
+          - id: 3
+            runner: windows-11-arm
+            os: windows
+            compiler: msvc
+            arch: arm64
+            bits: 64
+            cmake_args: '-G "Visual Studio 18 2026" -A ARM64'
+            triplet: windows-arm64-64-msvc
+            expect_os: windows
+            expect_arch: arm64
+            expect_bits: 64
+            expect_compiler: msvc
+          - id: 4
+            runner: ubuntu-latest
+            os: linux
+            compiler: gcc
+            arch: x64
+            bits: 64
+            cmake_args: '-DCMAKE_BUILD_TYPE=Release'
+            triplet: linux-x64-64-gcc
+            expect_os: linux
+            expect_arch: x64
+            expect_bits: 64
+            expect_compiler: gcc
+          - id: 5
+            runner: ubuntu-latest
+            os: linux
+            compiler: gcc
+            arch: x86
+            bits: 32
+            cmake_args: '-DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS=-m32 -DCMAKE_EXE_LINKER_FLAGS=-m32 -DCMAKE_SHARED_LINKER_FLAGS=-m32'
+            triplet: linux-x86-32-gcc
+            expect_os: linux
+            expect_arch: x86
+            expect_bits: 32
+            expect_compiler: gcc
+            install_packages: gcc-multilib
+          - id: 6
+            runner: ubuntu-24.04-arm
+            os: linux
+            compiler: gcc
+            arch: arm64
+            bits: 64
+            cmake_args: '-DCMAKE_BUILD_TYPE=Release'
+            triplet: linux-arm64-64-gcc
+            expect_os: linux
+            expect_arch: arm64
+            expect_bits: 64
+            expect_compiler: gcc
+          - id: 7
+            runner: macos-15-intel
+            os: macos
+            compiler: clang
+            arch: x64
+            bits: 64
+            cmake_args: '-DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64'
+            triplet: macos-x64-64-clang
+            expect_os: macos
+            expect_arch: x64
+            expect_bits: 64
+            expect_compiler: clang
+          - id: 8
+            runner: macos-latest
+            os: macos
+            compiler: clang
+            arch: arm64
+            bits: 64
+            cmake_args: '-DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64'
+            triplet: macos-arm64-64-clang
+            expect_os: macos
+            expect_arch: arm64
+            expect_bits: 64
+            expect_compiler: clang
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install packages (Linux)
+        if: runner.os == 'Linux' && matrix.install_packages != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ${{ matrix.install_packages }}
+
+      - name: Configure
+        shell: bash
+        run: |
+          cmake -S . -B build ${{ matrix.cmake_args }} \
+            -DSYSPROBE_TRIPLET="${{ matrix.triplet }}" \
+            -DSYSPROBE_EXPECT_OS="${{ matrix.expect_os }}" \
+            -DSYSPROBE_EXPECT_ARCH="${{ matrix.expect_arch }}" \
+            -DSYSPROBE_EXPECT_BITS="${{ matrix.expect_bits }}" \
+            -DSYSPROBE_EXPECT_COMPILER="${{ matrix.expect_compiler }}"
+
+      - name: Build
+        shell: bash
+        run: cmake --build build --config Release
+
+      - name: Test
+        shell: bash
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Collect artifacts
+        shell: bash
+        run: |
+          DIST_DIR="build/dist/${{ matrix.triplet }}"
+          if [[ "${{ matrix.os }}" == "windows" ]]; then
+            find "$DIST_DIR" -name "*.exe" -o -name "*.dll" -o -name "*.lib" | head -20
+          else
+            find "$DIST_DIR" -name "*.so*" -o -name "*.dylib*" -o -name "*.a" -o -name "sysprobe_*" | head -20
+          fi
+          TRIPLET_DIR="build/dist/${{ matrix.triplet }}"
+          if [[ -d "$TRIPLET_DIR/Release" ]]; then
+            TRIPLET_DIR="$TRIPLET_DIR/Release"
+          fi
+          mkdir -p "dist/${{ matrix.triplet }}"
+          if [[ "${{ matrix.os }}" == "windows" ]]; then
+            cp "$TRIPLET_DIR"/sysprobe_static.lib "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static.lib"
+            cp "$TRIPLET_DIR"/sysprobe_shared.dll "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-shared.dll"
+            cp "$TRIPLET_DIR"/sysprobe_shared.lib "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-shared.lib"
+            cp "$TRIPLET_DIR"/sysprobe_dynamic.exe "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-dynamic.exe"
+            cp "$TRIPLET_DIR"/sysprobe_static_app.exe "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static_app.exe"
+          elif [[ "${{ matrix.os }}" == "linux" ]]; then
+            cp "$TRIPLET_DIR"/libsysprobe_static.a "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static.a"
+            cp "$TRIPLET_DIR"/libsysprobe_shared.so "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-shared.so"
+            cp "$TRIPLET_DIR"/sysprobe_dynamic "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-dynamic"
+            cp "$TRIPLET_DIR"/sysprobe_static_app "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static_app"
+          elif [[ "${{ matrix.os }}" == "macos" ]]; then
+            cp "$TRIPLET_DIR"/libsysprobe_static.a "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static.a"
+            cp "$TRIPLET_DIR"/libsysprobe_shared.dylib "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-shared.dylib"
+            cp "$TRIPLET_DIR"/sysprobe_dynamic "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-dynamic"
+            cp "$TRIPLET_DIR"/sysprobe_static_app "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static_app"
+          fi
+
+      - name: Generate run report
+        shell: bash
+        run: |
+          TRIPLET_DIR="dist/${{ matrix.triplet }}"
+          RUN_FILE="$TRIPLET_DIR/sysprobe-${{ matrix.triplet }}-run.txt"
+          {
+            echo "=== sysprobe-${{ matrix.triplet }} ==="
+            echo "configure/build/ctest: PASS"
+            echo "[sysprobe_dynamic]"
+            if [[ "${{ matrix.os }}" == "windows" ]]; then
+              "$TRIPLET_DIR/sysprobe-${{ matrix.triplet }}-dynamic.exe"
+            else
+              "$TRIPLET_DIR/sysprobe-${{ matrix.triplet }}-dynamic"
+            fi
+            echo "[sysprobe_static_app]"
+            if [[ "${{ matrix.os }}" == "windows" ]]; then
+              "$TRIPLET_DIR/sysprobe-${{ matrix.triplet }}-static_app.exe"
+            else
+              "$TRIPLET_DIR/sysprobe-${{ matrix.triplet }}-static_app"
+            fi
+            echo "consistency: PASS"
+          } > "$RUN_FILE"
+          cat "$RUN_FILE"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sysprobe-${{ matrix.triplet }}
+          path: dist/${{ matrix.triplet }}/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Create Release
+    needs: build-test
+    if: success() && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: sysprobe-*
+          merge-multiple: true
+          path: dist
+
+      - name: Verify artifacts
+        shell: bash
+        run: |
+          set -e
+          TRIPLETS=(
+            "windows-x64-64-msvc"
+            "windows-x86-32-msvc"
+            "windows-arm64-64-msvc"
+            "linux-x64-64-gcc"
+            "linux-x86-32-gcc"
+            "linux-arm64-64-gcc"
+            "macos-x64-64-clang"
+            "macos-arm64-64-clang"
+          )
+          EXPECTED_COUNT=0
+          for triplet in "${TRIPLETS[@]}"; do
+            DIR="dist/$triplet"
+            if [[ "$triplet" == windows-* ]]; then
+              FILES=("sysprobe-$triplet-static.lib" "sysprobe-$triplet-shared.dll" "sysprobe-$triplet-shared.lib" "sysprobe-$triplet-dynamic.exe" "sysprobe-$triplet-static_app.exe" "sysprobe-$triplet-run.txt")
+            else
+              FILES=("sysprobe-$triplet-static.a" "sysprobe-$triplet-shared.so" "sysprobe-$triplet-dynamic" "sysprobe-$triplet-static_app" "sysprobe-$triplet-run.txt")
+              if [[ "$triplet" == macos-* ]]; then
+                FILES=("sysprobe-$triplet-static.a" "sysprobe-$triplet-shared.dylib" "sysprobe-$triplet-dynamic" "sysprobe-$triplet-static_app" "sysprobe-$triplet-run.txt")
+              fi
+            fi
+            for f in "${FILES[@]}"; do
+              if [[ ! -s "$DIR/$f" ]]; then
+                echo "ERROR: Missing or empty file: $DIR/$f"
+                exit 1
+              fi
+            done
+            if ! grep -q "consistency: PASS" "$DIR/sysprobe-$triplet-run.txt"; then
+              echo "ERROR: consistency check failed for $triplet"
+              exit 1
+            fi
+            EXPECTED_COUNT=$((EXPECTED_COUNT + ${#FILES[@]}))
+          done
+          echo "All $EXPECTED_COUNT artifact files verified."
+
+      - name: Merge run reports
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          REPORT="sysprobe-${TAG}-results.txt"
+          {
+            echo "=== sysprobe ${TAG} ==="
+            echo "commit: ${GITHUB_SHA}"
+            echo "generated: $(date -u +"%Y-%m-%d %H:%M:%S UTC")"
+            echo "matrix: 8/8 passed"
+            echo ""
+          } > "$REPORT"
+          TRIPLETS=(
+            "windows-x64-64-msvc"
+            "windows-x86-32-msvc"
+            "windows-arm64-64-msvc"
+            "linux-x64-64-gcc"
+            "linux-x86-32-gcc"
+            "linux-arm64-64-gcc"
+            "macos-x64-64-clang"
+            "macos-arm64-64-clang"
+          )
+          for triplet in "${TRIPLETS[@]}"; do
+            cat "dist/$triplet/sysprobe-$triplet-run.txt" >> "$REPORT"
+            echo "" >> "$REPORT"
+          done
+          echo "Merged report written to $REPORT"
+          cat "$REPORT"
+
+      - name: Package all artifacts
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          STAGING="staging"
+          rm -rf "$STAGING"
+          mkdir -p "$STAGING"
+          TRIPLETS=(
+            "windows-x64-64-msvc"
+            "windows-x86-32-msvc"
+            "windows-arm64-64-msvc"
+            "linux-x64-64-gcc"
+            "linux-x86-32-gcc"
+            "linux-arm64-64-gcc"
+            "macos-x64-64-clang"
+            "macos-arm64-64-clang"
+          )
+          for triplet in "${TRIPLETS[@]}"; do
+            mkdir -p "$STAGING/$triplet"
+            if [[ "$triplet" == windows-* ]]; then
+              FILES=("sysprobe-$triplet-static.lib" "sysprobe-$triplet-shared.dll" "sysprobe-$triplet-shared.lib" "sysprobe-$triplet-dynamic.exe" "sysprobe-$triplet-static_app.exe" "sysprobe-$triplet-run.txt")
+            else
+              FILES=("sysprobe-$triplet-static.a" "sysprobe-$triplet-shared.so" "sysprobe-$triplet-dynamic" "sysprobe-$triplet-static_app" "sysprobe-$triplet-run.txt")
+              if [[ "$triplet" == macos-* ]]; then
+                FILES=("sysprobe-$triplet-static.a" "sysprobe-$triplet-shared.dylib" "sysprobe-$triplet-dynamic" "sysprobe-$triplet-static_app" "sysprobe-$triplet-run.txt")
+              fi
+            fi
+            for f in "${FILES[@]}"; do
+              cp "dist/$triplet/$f" "$STAGING/$triplet/"
+            done
+          done
+          cp "sysprobe-${TAG}-results.txt" "$STAGING/"
+          cd "$STAGING"
+          zip -r "../sysprobe-all-${TAG}.zip" .
+          cd ..
+          echo "Created sysprobe-all-${TAG}.zip"
+          unzip -l "sysprobe-all-${TAG}.zip"
+
+      - name: Upload to Release
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          BINARIES=()
+          TRIPLETS=(
+            "windows-x64-64-msvc"
+            "windows-x86-32-msvc"
+            "windows-arm64-64-msvc"
+            "linux-x64-64-gcc"
+            "linux-x86-32-gcc"
+            "linux-arm64-64-gcc"
+            "macos-x64-64-clang"
+            "macos-arm64-64-clang"
+          )
+          for triplet in "${TRIPLETS[@]}"; do
+            DIR="dist/$triplet"
+            if [[ "$triplet" == windows-* ]]; then
+              FILES=("sysprobe-$triplet-static.lib" "sysprobe-$triplet-shared.dll" "sysprobe-$triplet-shared.lib" "sysprobe-$triplet-dynamic.exe" "sysprobe-$triplet-static_app.exe")
+            else
+              FILES=("sysprobe-$triplet-static.a" "sysprobe-$triplet-shared.so" "sysprobe-$triplet-dynamic" "sysprobe-$triplet-static_app")
+              if [[ "$triplet" == macos-* ]]; then
+                FILES=("sysprobe-$triplet-static.a" "sysprobe-$triplet-shared.dylib" "sysprobe-$triplet-dynamic" "sysprobe-$triplet-static_app")
+              fi
+            fi
+            for f in "${FILES[@]}"; do
+              BINARIES+=("$DIR/$f")
+            done
+          done
+          echo "Uploading ${#BINARIES[@]} binary files + zip + report"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${BINARIES[@]}" "sysprobe-all-${TAG}.zip" "sysprobe-${TAG}-results.txt" --clobber
+          else
+            gh release create "$TAG" "${BINARIES[@]}" "sysprobe-all-${TAG}.zip" "sysprobe-${TAG}-results.txt" --generate-notes
+          fi

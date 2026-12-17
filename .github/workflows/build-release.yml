@@ -159,17 +159,23 @@ jobs:
           if [[ "${{ matrix.os }}" == "windows" ]]; then
             cp -v "$TRIPLET_DIR"/sysprobe_static.lib "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static.lib"
             cp -v "$TRIPLET_DIR"/sysprobe_shared.dll "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-shared.dll"
+            # Also copy DLL with original name for dynamic exe runtime
+            cp -v "$TRIPLET_DIR"/sysprobe_shared.dll "dist/${{ matrix.triplet }}/sysprobe_shared.dll"
             cp -v "$TRIPLET_DIR"/sysprobe_shared.lib "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-shared.lib"
             cp -v "$TRIPLET_DIR"/sysprobe_dynamic.exe "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-dynamic.exe"
             cp -v "$TRIPLET_DIR"/sysprobe_static_app.exe "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static_app.exe"
           elif [[ "${{ matrix.os }}" == "linux" ]]; then
             cp -v "$TRIPLET_DIR"/libsysprobe_static.a "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static.a"
             cp -v "$TRIPLET_DIR"/libsysprobe_shared.so "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-shared.so"
+            # Also copy .so with original name for dynamic exe runtime
+            cp -v "$TRIPLET_DIR"/libsysprobe_shared.so "dist/${{ matrix.triplet }}/libsysprobe_shared.so"
             cp -v "$TRIPLET_DIR"/sysprobe_dynamic "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-dynamic"
             cp -v "$TRIPLET_DIR"/sysprobe_static_app "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static_app"
           elif [[ "${{ matrix.os }}" == "macos" ]]; then
             cp -v "$TRIPLET_DIR"/libsysprobe_static.a "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static.a"
             cp -v "$TRIPLET_DIR"/libsysprobe_shared.dylib "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-shared.dylib"
+            # Also copy .dylib with original name for dynamic exe runtime
+            cp -v "$TRIPLET_DIR"/libsysprobe_shared.dylib "dist/${{ matrix.triplet }}/libsysprobe_shared.dylib"
             cp -v "$TRIPLET_DIR"/sysprobe_dynamic "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-dynamic"
             cp -v "$TRIPLET_DIR"/sysprobe_static_app "dist/${{ matrix.triplet }}/sysprobe-${{ matrix.triplet }}-static_app"
           fi
@@ -201,6 +207,19 @@ jobs:
             echo "consistency: PASS"
           } > "$RUN_FILE"
           cat "$RUN_FILE"
+
+      - name: Clean up runtime DLL copies
+        if: runner.os == 'Windows' || runner.os == 'Linux' || runner.os == 'macOS'
+        shell: bash
+        run: |
+          TRIPLET_DIR="dist/${{ matrix.triplet }}"
+          if [[ "${{ matrix.os }}" == "windows" ]]; then
+            rm -f "$TRIPLET_DIR/sysprobe_shared.dll"
+          elif [[ "${{ matrix.os }}" == "linux" ]]; then
+            rm -f "$TRIPLET_DIR/libsysprobe_shared.so"
+          elif [[ "${{ matrix.os }}" == "macos" ]]; then
+            rm -f "$TRIPLET_DIR/libsysprobe_shared.dylib"
+          fi
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

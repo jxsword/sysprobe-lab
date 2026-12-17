@@ -1,0 +1,68 @@
+# ============================================================
+# sysprobe-lab
+# 仅忽略生成物。源码树（CMakeLists.txt、include/、src/、app/、tests/、
+# .github/workflows/、LICENSE、README.md、REQUIREMENTS.md）均不在此列。
+# ============================================================
+
+# ---- CMake 构建目录与 CI 归集目录 ----
+/build*/
+/dist/
+/staging/                # 打包用的独立 staging 目录若落在仓库内
+/cmake-build-*/          # CLion 默认构建目录
+
+# ---- 防止在源码根直接 configure/build 污染仓库 ----
+/CMakeCache.txt
+/CMakeFiles/
+/cmake_install.cmake
+/CTestTestfile.cmake
+/Testing/
+/install_manifest.txt
+/compile_commands.json
+/Makefile
+
+# ---- 编译产物（正常都在 build*/ 与 dist/ 内，此处作兜底）----
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+*.pdb
+*.ilk
+*.exp
+
+# ---- CI 生成的报告与打包产物（带项目前缀，不误伤其他 zip/txt）----
+sysprobe-all-*.zip
+sysprobe-*-results.txt
+sysprobe-*-run.txt
+
+# ---- IDE / 编辑器 ----
+.vscode/
+.vs/
+.idea/
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.VC.db
+*.VC.opendb
+*.swp
+*.swo
+*~
+
+# ---- 系统文件 ----
+.DS_Store
+Thumbs.db
+ehthumbs.db
+desktop.ini
+
+.workbuddy/
+.codebuddy/
+.vscode/
+
+tmp/

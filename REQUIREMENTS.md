@@ -290,20 +290,40 @@ job A: build-test (matrix, fail-fast: false)
   → actions/upload-artifact，name = sysprobe-<triplet>，path = dist/<triplet>/，
     if-no-files-found: error，retention-days 设合理值
 
-job B: release (needs: build-test, if: success() && startsWith(github.ref,'refs/tags/v'))
-  actions/download-artifact (pattern: sysprobe-*, merge-multiple: true) → 平铺到 dist/
-  → 校验脚本：逐组合检查 4 主产物 + 1 run 文件(+ Windows 导入库)
-               共 43 个文件齐全且非空，缺一即 exit 1；并校验每段 consistency: PASS
-  → 合并 8 份 run 文件 → sysprobe-<tag>-results.txt
-  → 打包集合：在独立 staging 目录按 <triplet>/ 分目录组织 43 个文件，
-     根目录加总报告 → sysprobe-all-<tag>.zip（zip 内 44 个文件）
-  → 上传集合：从 dist/ 排除 8 份 *-run.txt 后的 35 个二进制文件
-     （如 find dist -maxdepth 1 -type f ! -name '*-run.txt'）
-  → gh release view "$GITHUB_REF_NAME" 判定：
-       不存在 → gh release create "$GITHUB_REF_NAME" <35 个二进制>
-                sysprobe-<tag>-results.txt sysprobe-all-<tag>.zip --generate-notes
-       已存在 → gh release upload "$GITHUB_REF_NAME" <同清单> --clobber
-     GH_TOKEN: ${{ github.token }}，permissions: contents: write
+job B: release
+    needs: build-test
+    if: success() && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sysprobe-*
+          merge-multiple: true
+          path: dist
+      - name: Verify artifacts
+        run: |
+          # 逐组合检查 4 主产物 + 1 run 文件(+ Windows 导入库)
+          # 共 43 个文件齐全且非空，缺一即 exit 1
+          # 并校验每段 consistency: PASS
+      - name: Merge run reports
+        run: |
+          # 合并 8 份 run 文件 → sysprobe-<tag>-results.txt
+      - name: Package all artifacts
+        run: |
+          # 在独立 staging 目录按 <triplet>/ 分目录组织 43 个文件
+          # 根目录加总报告 → sysprobe-all-<tag>.zip（zip 内 44 个文件）
+      - name: Upload to Release
+        run: |
+          # 从 dist/ 排除 8 份 *-run.txt 后的 35 个二进制文件
+          # find dist -maxdepth 1 -type f ! -name '*-run.txt'
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" <文件列表> --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" <文件列表> --generate-notes
+          fi
 ```
 
 使用的 action（checkout / upload-artifact / download-artifact）取支持 arm64 runner 的当前 v4 及以上版本。合并发生在 job B 内、校验之后、上传之前；打包用独立 staging 目录，不把目录路径传给 `gh`；不新增 job，两阶段结构与 `needs` + `if: success()` 门禁如上。
